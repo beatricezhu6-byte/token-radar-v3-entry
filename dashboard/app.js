@@ -1,8 +1,9 @@
-// Token Radar — board rendering, sorting, filtering and the detail view.
-// The whole dataset arrives as window.RADAR from data.js; the page never
-// fetches anything, so it renders the same offline as it does here.
+// Token Radar — renders the board, its sorting and filtering, and the detail view.
+// All data arrives as window.RADAR from data.js. The page never fetches
+// anything, so it renders identically offline and online.
 (function () {
   'use strict';
+
   var R = window.RADAR;
   if (!R || !Array.isArray(R.rows)) {
     document.getElementById('rows').innerHTML =
@@ -13,7 +14,7 @@
   var rows = R.rows.slice();
   var live = R.live || [];
 
-  /* ---------- formatting ---------- */
+  /* ---------- small formatters ---------- */
   function money(n) {
     if (n === null || n === undefined) return '—';
     var abs = Math.abs(n);
@@ -39,8 +40,11 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  function stat(v, label) {
+    return '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>';
+  }
 
-  /* ---------- header stats ---------- */
+  /* ---------- header ---------- */
   document.getElementById('asof').textContent = R.as_of || '—';
   document.getElementById('modelver').textContent = R.model_version || '—';
   var top = rows[0];
@@ -50,11 +54,8 @@
     stat(R.early_size, 'early finds below the floor') +
     stat(mult(R.median_multiple), 'median comps multiple') +
     stat(top ? money(top.implied_value_usd) : '—', 'top implied value');
-  function stat(v, label) {
-    return '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(label) + '</span></div>';
-  }
 
-  /* ---------- controls ---------- */
+  /* ---------- controls and state ---------- */
   var qEl = document.getElementById('q');
   var catEl = document.getElementById('cat');
   var watchEl = document.getElementById('watch');
@@ -70,7 +71,9 @@
   });
   cats.sort();
   catEl.innerHTML = '<option value="">All categories</option>' +
-    cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+    cats.map(function (c) {
+      return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+    }).join('');
 
   var params = new URLSearchParams(window.location.search);
   var state = {
@@ -96,22 +99,24 @@
     history.replaceState(null, '', s ? '?' + s : window.location.pathname);
   }
 
-  /* ---------- board ---------- */
+  /* ---------- the board ---------- */
+  var SORTS = {
+    implied: function (a, b) { return a.rank - b.rank; },
+    rank: function (a, b) { return a.rank - b.rank; },
+    tvl: function (a, b) { return b.tvl_usd - a.tvl_usd; },
+    growth: function (a, b) { return (b.change_7d || 0) - (a.change_7d || 0); },
+    age: function (a, b) { return (b.age_days || 0) - (a.age_days || 0); },
+  };
   function filtered() {
     var q = state.q.trim().toLowerCase();
     var list = rows.filter(function (r) {
       if (state.watch && !r.watchlist) return false;
       if (state.cat && r.category !== state.cat) return false;
-      if (q && r.name.toLowerCase().indexOf(q) === -1 && r.slug.toLowerCase().indexOf(q) === -1) return false;
+      if (q && r.name.toLowerCase().indexOf(q) === -1 &&
+          r.slug.toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
-    var by = {
-      implied: function (a, b) { return a.rank - b.rank; },
-      rank: function (a, b) { return a.rank - b.rank; },
-      tvl: function (a, b) { return b.tvl_usd - a.tvl_usd; },
-      growth: function (a, b) { return (b.change_7d || 0) - (a.change_7d || 0); },
-      age: function (a, b) { return (b.age_days || 0) - (a.age_days || 0); },
-    }[state.sort] || function (a, b) { return a.rank - b.rank; };
+    var by = SORTS[state.sort] || SORTS.implied;
     return list.sort(by);
   }
 
@@ -123,11 +128,13 @@
       var g = r.change_7d;
       var cls = g === null ? '' : g >= 0 ? 'up' : 'down';
       var chains = (r.chains || []).slice(0, 3).join(', ');
-      return '<tr data-slug="' + esc(r.slug) + '"' + (state.detail === r.slug ? ' class="selected"' : '') + '>' +
+      return '<tr data-slug="' + esc(r.slug) + '"' +
+        (state.detail === r.slug ? ' class="selected"' : '') + '>' +
         '<td class="num rank">' + r.rank + '</td>' +
         '<td><span class="pname">' + esc(r.name) + '</span>' +
         (r.watchlist ? '<span class="badge">WATCHLIST</span>' : '') +
-        '<div class="psub">' + esc(r.slug) + (r.category ? ' · ' + esc(r.category) : '') +
+        '<div class="psub">' + esc(r.slug) +
+        (r.category ? ' · ' + esc(r.category) : '') +
         (chains ? ' · ' + esc(chains) : '') + '</div></td>' +
         '<td class="num">' + money(r.tvl_usd) + '</td>' +
         '<td class="num ' + cls + '">' + pct(g) + '</td>' +
@@ -142,10 +149,14 @@
   function renderDetail() {
     if (!state.detail) { detailEl.hidden = true; detailEl.innerHTML = ''; return; }
     var r = null;
-    for (var i = 0; i < rows.length; i++) if (rows[i].slug === state.detail) { r = rows[i]; break; }
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].slug === state.detail) { r = rows[i]; break; }
+    }
     if (!r) { detailEl.hidden = true; detailEl.innerHTML = ''; return; }
     var base = r.tvl_usd * r.comps_multiple;
-    var steps = (r.farm_steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
+    var steps = (r.farm_steps || []).map(function (s) {
+      return '<li>' + esc(s) + '</li>';
+    }).join('');
     detailEl.innerHTML =
       '<div class="detail-card"><button class="detail-close" id="dclose">Close ✕</button>' +
       '<h2>#' + r.rank + ' ' + esc(r.name) + ' <small>' + esc(r.slug) + '</small></h2>' +
@@ -154,10 +165,17 @@
       ' · first tracked ' + esc(r.listed_at || 'unknown') +
       ' · records no token</p>' +
       '<div class="working">' +
-      '<div><b>' + money(r.tvl_usd) + '</b><span>TVL</span><div class="eq">snapshot value</div></div>' +
-      '<div><b>' + mult(r.comps_multiple) + '</b><span>Comps multiple</span><div class="eq">blended from ' + r.comps_peers + ' priced peers · ' + esc(r.comps_basis) + '</div></div>' +
-      '<div><b>' + mult(r.growth_multiplier) + ' · ' + mult(r.tenure_multiplier) + '</b><span>Growth · tenure</span><div class="eq">' + pct(r.change_7d) + ' over 7d · ' + ageText(r.age_days) + ' running</div></div>' +
-      '<div><b>' + money(r.implied_value_usd) + '</b><span>Implied value</span><div class="eq">' + money(r.tvl_usd) + ' × ' + mult(r.comps_multiple) + ' × ' + mult(r.growth_multiplier) + ' × ' + mult(r.tenure_multiplier) + '</div></div>' +
+      '<div><b>' + money(r.tvl_usd) + '</b><span>TVL</span>' +
+      '<div class="eq">snapshot value</div></div>' +
+      '<div><b>' + mult(r.comps_multiple) + '</b><span>Comps multiple</span>' +
+      '<div class="eq">blended from ' + r.comps_peers + ' priced peers · ' +
+      esc(r.comps_basis) + '</div></div>' +
+      '<div><b>' + mult(r.growth_multiplier) + ' · ' + mult(r.tenure_multiplier) + '</b>' +
+      '<span>Growth · tenure</span><div class="eq">' + pct(r.change_7d) +
+      ' over 7d · ' + ageText(r.age_days) + ' running</div></div>' +
+      '<div><b>' + money(r.implied_value_usd) + '</b><span>Implied value</span>' +
+      '<div class="eq">' + money(r.tvl_usd) + ' × ' + mult(r.comps_multiple) + ' × ' +
+      mult(r.growth_multiplier) + ' × ' + mult(r.tenure_multiplier) + '</div></div>' +
       '</div>' +
       '<p class="why">' + esc(r.why || '') + '</p>' +
       '<ol class="farm">' + steps + '</ol></div>';
@@ -169,7 +187,8 @@
 
   /* ---------- live comps table ---------- */
   document.getElementById('liverows').innerHTML = live.map(function (p) {
-    return '<tr><td><span class="pname">' + esc(p.name) + '</span><div class="psub">' + esc(p.slug) + '</div></td>' +
+    return '<tr><td><span class="pname">' + esc(p.name) + '</span>' +
+      '<div class="psub">' + esc(p.slug) + '</div></td>' +
       '<td>' + esc(p.category || '—') + '</td>' +
       '<td class="num">' + money(p.tvl_usd) + '</td>' +
       '<td class="num">' + money(p.mcap_usd) + '</td>' +

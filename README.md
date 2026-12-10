@@ -57,7 +57,9 @@ Reads `/input/snapshot.json` by default and writes `/output` by default
 program writes `board.json`, `data.js`, the static `dashboard/`,
 `screenshots/` and `dossier.json`, and runs the gate itself: the board must
 cover the whole watchlist, rank 1..n, and carry farm steps of 3–12 steps of
-20–600 characters each. Two runs produce byte-identical outputs.
+20–600 characters each. Two runs produce byte-identical outputs — verify by
+running twice into two directories and diffing them; they must match byte
+for byte.
 
 Node 22, standard library only; the dossier builder in `vendor/` is the
 kit's own, vendored byte-for-byte.

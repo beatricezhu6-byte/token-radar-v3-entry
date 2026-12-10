@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Token Radar dashboard: a static page. data.js (written by main.ts) feeds it; app.js renders it. -->
+<title>Token Radar — implied launch value of pre-token protocols</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Token Radar — pre-token protocols ranked by implied launch value</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -19,19 +20,31 @@
   <h2>How a row is valued</h2>
   <p class="formula">implied value = TVL &times; comps multiple &times; growth &times; tenure</p>
   <div class="model-grid">
-    <div><h3>Comps multiple</h3><p>The median market-cap-to-TVL ratio of the token-bearing protocols in the same category — the market's own pricing of that kind of business. A category with few priced peers of its own does not jump to a different number: its median is shrunk toward its family's median, the category's own peers carrying weight in proportion to how many there are, so the estimate moves smoothly as a category gains peers. A single outlying peer is pulled back toward the family first, so it cannot move the multiple far. Clamped to 0.02&ndash;2.00.</p></div>
-    <div><h3>Growth</h3><p>The protocol's 7-day TVL change, clamped to &minus;50%…+100% and weighted at 0.4. A protocol growing fast is worth more than one the same size that is shrinking.</p></div>
-    <div><h3>Tenure</h3><p>How long the protocol has run with no token recorded, from its first tracked day. Longer-running protocols score up to 1.20&times;; a protocol first tracked yesterday scores 0.75&times;.</p></div>
-    <div><h3>The board</h3><p>All 40 watchlist protocols, plus every other pre-token protocol below the $50M floor the snapshot can rank — the early rows this radar exists to find, with no cut at an arbitrary count. Protocols whose token already trades are kept apart, in the comps table below.</p></div>
+    <div>
+      <h3>Comps multiple</h3>
+      <p>The median market-cap-to-TVL ratio of the token-bearing protocols in the same category — the market's own pricing of that kind of business. A category with few priced peers of its own does not jump to a different number: its median is shrunk toward its family's median, the category's own peers carrying weight in proportion to how many there are, so the estimate moves smoothly as a category gains peers. A single outlying peer is pulled back toward the family first, so it cannot move the multiple far. Clamped to 0.02&ndash;2.00.</p>
+    </div>
+    <div>
+      <h3>Growth</h3>
+      <p>The protocol's 7-day TVL change, clamped to &minus;50%…+100% and weighted at 0.4. A protocol growing fast is worth more than one the same size that is shrinking.</p>
+    </div>
+    <div>
+      <h3>Tenure</h3>
+      <p>How long the protocol has run with no token recorded, from its first tracked day. Longer-running protocols score up to 1.20&times;; a protocol first tracked yesterday scores 0.75&times;.</p>
+    </div>
+    <div>
+      <h3>The board</h3>
+      <p>All 40 watchlist protocols, plus every other pre-token protocol below the $50M floor the snapshot can rank — the early rows this radar exists to find, with no cut at an arbitrary count. Protocols whose token already trades are kept apart, in the comps table below.</p>
+    </div>
   </div>
   <p class="note">Implied value is this entry's own claim, never make.fun's, and never a prediction that a token will be issued, or when. A protocol on the board may still have a token its record does not carry.</p>
 </section>
 
 <section class="toolbar">
-  <input id="q" type="search" placeholder="Search name or slug…" aria-label="Search protocols">
+  <input type="search" id="q" placeholder="Search name or slug…" aria-label="Search by name or slug">
   <select id="cat" aria-label="Filter by category"></select>
-  <label class="check"><input id="watch" type="checkbox"> Watchlist only</label>
-  <select id="sort" aria-label="Sort board">
+  <label class="check"><input type="checkbox" id="watch"> Watchlist only</label>
+  <select id="sort" aria-label="Sort the board">
     <option value="implied">Sort: implied value</option>
     <option value="tvl">Sort: TVL</option>
     <option value="growth">Sort: 7-day growth</option>
@@ -44,7 +57,7 @@
 <section class="detail" id="detail" hidden></section>
 
 <main>
-  <noscript><p class="empty">This board needs JavaScript to render.</p></noscript>
+  <noscript><p class="empty">This board needs JavaScript — enable it to see the rows.</p></noscript>
   <table id="board">
     <thead>
       <tr>
@@ -67,7 +80,13 @@
   <p>The comps multiple for each category is the median of these protocols' market-cap-to-TVL ratios. The board never ranks them: their tokens already trade, so the market has priced them and there is nothing to launch.</p>
   <table id="liveboard">
     <thead>
-      <tr><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">Mcap / TVL</th></tr>
+      <tr>
+        <th>Protocol</th>
+        <th>Category</th>
+        <th class="num">TVL</th>
+        <th class="num">Market cap</th>
+        <th class="num">Mcap / TVL</th>
+      </tr>
     </thead>
     <tbody id="liverows"></tbody>
   </table>
